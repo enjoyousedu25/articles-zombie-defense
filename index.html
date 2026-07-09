@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Article Zombie Defense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky-top:#6EC6FF;
+    --sky-bottom:#BFEFFF;
+    --grass-a:#6FBF73;
+    --grass-b:#5CA860;
+    --soil:#8B5E34;
+    --sun:#FFC93C;
+    --panel:#FFF8E7;
+    --panel-border:#3F9142;
+    --ink:#234D20;
+    --danger:#E1543C;
+    --danger-dark:#B33A26;
+    --plant-green:#2E7D32;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    font-family:'Nunito',sans-serif;
+    color:var(--ink);
+    -webkit-tap-highlight-color:transparent;
+    overscroll-behavior:none;
+  }
+  h1,h2,h3,.display{font-family:'Baloo 2',cursive;}
+  body{
+    background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-bottom) 55%,var(--grass-a) 55%,var(--grass-b) 100%);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:10px;
+  }
+  #app{
+    width:100%;
+    max-width:900px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  /* ---------- Header / HUD ---------- */
+  .hud{
+    background:var(--panel);
+    border:4px solid var(--panel-border);
+    border-radius:16px;
+    padding:8px 14px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-wrap:wrap;
+    box-shadow:0 4px 0 rgba(0,0,0,0.15);
+  }
+  .hud-group{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .pill{
+    background:#fff;
+    border:2px solid var(--panel-border);
+    border-radius:999px;
+    padding:4px 12px;
+    font-weight:800;
+    font-size:clamp(13px,2.6vw,16px);
+    display:flex;align-items:center;gap:6px;
+    white-space:nowrap;
+  }
+  #timerPill{transition:background .2s, color .2s;}
+  #timerPill.low{background:var(--danger);color:#fff;border-color:var(--danger-dark);}
+  .icon-btn{
+    background:#fff;border:2px solid var(--panel-border);border-radius:12px;
+    padding:6px 10px;cursor:pointer;font-weight:800;font-size:14px;
+    font-family:'Nunito',sans-serif;
+  }
+  .icon-btn:active{transform:translateY(1px);}
+  /* ---------- Stage ---------- */
+  .stage-wrap{
+    position:relative;
+    background:linear-gradient(180deg,var(--sky-top) 0%, var(--sky-bottom) 100%);
+    border:4px solid var(--panel-border);
+    border-radius:16px;
+    overflow:hidden;
+    height:min(46vh,320px);
+    min-height:200px;
+    box-shadow:0 4px 0 rgba(0,0,0,0.15);
+  }
+  .lane{
+    position:absolute;
+    left:0;right:0;bottom:0;
+    height:58%;
+    background:repeating-linear-gradient(180deg,var(--soil) 0 18px, #7a4f2b 18px 36px);
+  }
+  .lane::before{
+    content:"";
+    position:absolute;top:0;left:0;right:0;height:10px;
+    background:var(--grass-a);
+    box-shadow:0 -8px 0 var(--grass-b);
+  }
+  .plant{
+    position:absolute;
+    left:6%;
+    bottom:14%;
+    font-size:clamp(38px,7vw,60px);
+    transform-origin:bottom center;
+    animation:sway 2.4s ease-in-out infinite;
+    filter:drop-shadow(0 4px 2px rgba(0,0,0,.25));
+    z-index:3;
+  }
+  @keyframes sway{
+    0%,100%{transform:rotate(-4deg);}
+    50%{transform:rotate(4deg);}
+  }
+  .plant.shooting{animation:recoil .25s ease-out;}
+  @keyframes recoil{
+    0%{transform:translateX(0) rotate(0deg);}
+    30%{transform:translateX(-6px) rotate(-3deg);}
+    100%{transform:translateX(0) rotate(0deg);}
+  }
+  .zombie{
+    position:absolute;
+    bottom:12%;
+    font-size:clamp(34px,6.5vw,54px);
+    z-index:2;
+    filter:drop-shadow(0 4px 2px rgba(0,0,0,.25));
+    transition:none;
+    animation:zombieSpawnIn .35s ease-out;
+  }
+  @keyframes zombieSpawnIn{
+    from{opacity:0;transform:translateY(8px) scale(0.7);}
+    to{opacity:1;transform:translateY(0) scale(1);}
+  }
+  .zombie.dying{animation:zombieDie .5s forwards;}
+  @keyframes zombieDie{
+    0%{opacity:1;transform:scale(1) rotate(0deg);}
+    60%{opacity:1;transform:scale(1.2) rotate(15deg);}
+    100%{opacity:0;transform:scale(0.4) rotate(45deg) translateY(20px);}
+  }
+  .zombie.biting{animation:bite .3s infinite;}
+  @keyframes bite{
+    0%,100%{transform:translateX(0);}
+    50%{transform:translateX(-6px);}
+  }
+  .projectile{
+    position:absolute;
+    bottom:20%;
+    font-size:clamp(22px,4vw,32px);
+    z-index:4;
+    pointer-events:none;
+  }
+  .coin-pop{
+    position:absolute;
+    font-weight:800;
+    font-family:'Baloo 2',cursive;
+    color:#8a6d00;
+    z-index:5;
+    animation:coinPop 0.9s forwards;
+    pointer-events:none;
+    font-size:18px;
+  }
+  @keyframes coinPop{
+    0%{opacity:1;transform:translateY(0);}
+    100%{opacity:0;transform:translateY(-40px);}
+  }
+  .life-lost-flash{
+    position:absolute;inset:0;background:rgba(225,84,60,0.35);
+    animation:flash .4s ease-out forwards;
+    z-index:6;pointer-events:none;
+  }
+  @keyframes flash{0%{opacity:1;}100%{opacity:0;}}
+
+  /* ---------- Question panel ---------- */
+  .question-panel{
+    background:var(--panel);
+    border:4px solid var(--panel-border);
+    border-radius:16px;
+    padding:14px 16px;
+    box-shadow:0 4px 0 rgba(0,0,0,0.15);
+  }
+  .sentence{
+    font-size:clamp(16px,3.4vw,21px);
+    font-weight:700;
+    text-align:center;
+    margin:0 0 12px 0;
+    line-height:1.4;
+  }
+  .blank{
+    display:inline-block;
+    min-width:56px;
+    border-bottom:3px dashed var(--ink);
+    text-align:center;
+  }
+  .answers{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+  }
+  .ans-btn{
+    font-family:'Baloo 2',cursive;
+    font-size:clamp(14px,3.2vw,18px);
+    font-weight:700;
+    padding:12px 6px;
+    border-radius:12px;
+    border:3px solid var(--plant-green);
+    background:#fff;
+    color:var(--plant-green);
+    cursor:pointer;
+    transition:transform .1s;
+  }
+  .ans-btn:active{transform:scale(0.95);}
+  .ans-btn.correct-flash{background:var(--plant-green);color:#fff;}
+  .ans-btn.wrong-flash{background:var(--danger);color:#fff;border-color:var(--danger-dark);}
+  .free-answer{
+    margin-top:12px;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .free-answer input{
+    flex:1;
+    min-width:140px;
+    padding:10px 12px;
+    border-radius:10px;
+    border:3px solid var(--plant-green);
+    font-family:'Nunito',sans-serif;
+    font-size:15px;
+  }
+  .free-answer button{
+    padding:10px 18px;
+    border-radius:10px;
+    border:3px solid var(--plant-green);
+    background:var(--plant-green);
+    color:#fff;
+    font-weight:800;
+    cursor:pointer;
+    font-family:'Baloo 2',cursive;
+  }
+  .free-hint{font-size:12px;color:#5a6b4f;margin-top:6px;text-align:center;}
+
+  /* ---------- Overlays / screens ---------- */
+  .overlay{
+    position:fixed;inset:0;
+    background:rgba(20,40,20,0.55);
+    display:flex;align-items:center;justify-content:center;
+    z-index:50;
+    padding:16px;
+  }
+  .overlay.hidden{display:none;}
+  .card{
+    background:var(--panel);
+    border:5px solid var(--panel-border);
+    border-radius:20px;
+    padding:26px 22px;
+    max-width:480px;
+    width:100%;
+    text-align:center;
+    box-shadow:0 8px 0 rgba(0,0,0,0.2);
+    max-height:88vh;
+    overflow-y:auto;
+  }
+  .card h1{font-size:clamp(24px,6vw,32px);margin:0 0 6px 0;color:var(--plant-green);}
+  .card p{font-size:15px;line-height:1.5;}
+  .big-btn{
+    font-family:'Baloo 2',cursive;
+    font-size:18px;
+    font-weight:700;
+    padding:12px 26px;
+    border-radius:14px;
+    border:3px solid var(--plant-green);
+    background:var(--plant-green);
+    color:#fff;
+    cursor:pointer;
+    margin-top:10px;
+  }
+  .big-btn:active{transform:translateY(1px);}
+  .big-btn.secondary{
+    background:#fff;color:var(--plant-green);
+  }
+
+  /* ---------- Shop ---------- */
+  .shop-list{display:flex;flex-direction:column;gap:10px;margin-top:14px;text-align:left;}
+  .shop-item{
+    display:flex;align-items:center;justify-content:space-between;
+    background:#fff;border:2px solid var(--panel-border);border-radius:12px;
+    padding:10px 12px;gap:8px;flex-wrap:wrap;
+  }
+  .shop-item .info{display:flex;align-items:center;gap:10px;}
+  .shop-item .emoji{font-size:28px;}
+  .shop-item button{
+    font-family:'Baloo 2',cursive;font-weight:700;
+    border-radius:10px;border:2px solid var(--plant-green);
+    padding:8px 14px;cursor:pointer;background:var(--plant-green);color:#fff;
+  }
+  .shop-item button.owned{background:#fff;color:var(--plant-green);}
+  .shop-item button.equipped{background:var(--sun);color:#5a4400;border-color:#c99a00;}
+  .shop-item button:disabled{opacity:.7;cursor:default;}
+
+  /* ---------- Sound panel ---------- */
+  .sound-row{display:flex;align-items:center;gap:8px;margin-top:12px;justify-content:center;flex-wrap:wrap;}
+  .sound-row input[type=range]{width:140px;}
+
+  footer{
+    font-size:12px;
+    color:#1d3d1a;
+    text-align:center;
+    padding:10px 6px 16px 6px;
+    opacity:0.85;
+  }
+
+  @media (max-width:480px){
+    .answers{grid-template-columns:repeat(2,1fr);}
+    .hud{padding:8px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <div class="hud">
+    <div class="hud-group">
+      <span class="pill">🎓 Level <span id="hudLevel">1</span></span>
+      <span class="pill">❤️ <span id="hudLives">3</span></span>
+      <span class="pill">🪙 <span id="hudCoins">0</span></span>
+    </div>
+    <div class="hud-group">
+      <span class="pill" id="timerPill">⏱ <span id="hudTimer">45</span>s</span>
+      <button class="icon-btn" id="shopBtn" type="button">🛒 Shop</button>
+      <button class="icon-btn" id="muteBtn" type="button">🔊</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap" id="stage">
+    <div class="lane"></div>
+    <div class="plant" id="plant">🌻</div>
+    <!-- zombies & projectiles injected here -->
+  </div>
+
+  <div class="question-panel">
+    <p class="sentence" id="sentenceText">Loading question...</p>
+    <div class="answers" id="answerButtons">
+      <button class="ans-btn" data-ans="a">a</button>
+      <button class="ans-btn" data-ans="an">an</button>
+      <button class="ans-btn" data-ans="the">the</button>
+      <button class="ans-btn" data-ans="none">no article</button>
+    </div>
+    <div class="free-answer hidden" id="freeAnswerRow">
+      <input type="text" id="freeAnswerInput" placeholder="Type your answer (e.g. none, —, zero article, or leave blank)">
+      <button id="freeAnswerSubmit" type="button">Submit</button>
+    </div>
+    <p class="free-hint hidden" id="freeHint">Level 3 also accepts typed answers like: none, no article, zero article, "—", "-", or leaving it blank.</p>
+  </div>
+
+  <footer>© 2026 EnJoyous Education. All rights reserved.</footer>
+</div>
+
+<!-- ===================== Start Screen ===================== -->
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <h1>🧟 Article Zombie Defense 🌻</h1>
+    <p>Zombies are shuffling toward your garden! Pick the correct article to fill each blank —
+    <strong>a</strong>, <strong>an</strong>, <strong>the</strong>, or <strong>no article</strong> — before
+    time runs out. Correct answers make your plant fire and blast the zombie. Wrong answers or a timeout
+    cost you a life!</p>
+    <p><strong>Watch out:</strong> the longer you take to answer, the faster the zombie closes in —
+    and if you take too long, more zombies will join the attack! The countdown beep gets faster and more
+    intense as they get closer.</p>
+    <p>Earn coins for every zombie you stop, then spend them in the shop on new weapons.</p>
+    <button class="big-btn" id="startBtn" type="button">Start Game</button>
+  </div>
+</div>
+
+<!-- ===================== Level Complete ===================== -->
+<div class="overlay hidden" id="levelCompleteOverlay">
+  <div class="card">
+    <h1>🎉 Level Complete!</h1>
+    <p id="levelCompleteText"></p>
+    <button class="big-btn" id="nextLevelBtn" type="button">Next Level</button>
+  </div>
+</div>
+
+<!-- ===================== Game Over ===================== -->
+<div class="overlay hidden" id="gameOverOverlay">
+  <div class="card">
+    <h1 id="gameOverTitle">Game Over</h1>
+    <p id="gameOverText"></p>
+    <button class="big-btn" id="restartBtn" type="button">Play Again</button>
+  </div>
+</div>
+
+<!-- ===================== Shop ===================== -->
+<div class="overlay hidden" id="shopOverlay">
+  <div class="card">
+    <h1>🛒 Weapon Shop</h1>
+    <p>Equip a weapon to change how your plant attacks zombies.</p>
+    <div class="shop-list" id="shopList"></div>
+    <div class="sound-row">
+      <label for="volumeSlider">🔉 Volume</label>
+      <input type="range" id="volumeSlider" min="0" max="100" value="70">
+    </div>
+    <button class="big-btn secondary" id="closeShopBtn" type="button">Close</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     QUESTION BANKS
+  ========================================================= */
+  var QUESTION_BANKS = {
+    1: [
+      {text:"I saw ___ elephant at the zoo.", ans:"an"},
+      {text:"She bought ___ apple from the market.", ans:"an"},
+      {text:"He is reading ___ book about dinosaurs.", ans:"a"},
+      {text:"They live in ___ small house.", ans:"a"},
+      {text:"Can you pass me ___ umbrella? It's raining.", ans:"an"},
+      {text:"We watched ___ movie last night.", ans:"a"},
+      {text:"___ sun rises in the east.", ans:"the"},
+      {text:"Please close ___ door behind you.", ans:"the"},
+      {text:"I love ___ music.", ans:"none"},
+      {text:"___ dogs make great pets.", ans:"none"},
+      {text:"My brother wants to be ___ engineer.", ans:"an"},
+      {text:"This is ___ interesting story.", ans:"an"}
+    ],
+    2: [
+      {text:"It took ___ hour to finish the exam.", ans:"an"},
+      {text:"She is ___ university student.", ans:"a"},
+      {text:"He works as ___ honest lawyer.", ans:"an"},
+      {text:"That is ___ European country.", ans:"a"},
+      {text:"I need ___ MBA to get promoted.", ans:"an"},
+      {text:"Look at ___ moon tonight, it's full.", ans:"the"},
+      {text:"He is ___ best player on the team.", ans:"the"},
+      {text:"This is ___ university that I told you about.", ans:"the"},
+      {text:"They need ___ new umbrella since theirs broke.", ans:"a"},
+      {text:"We saw ___ UFO in the sky.", ans:"a"},
+      {text:"She wore ___ one-piece swimsuit.", ans:"a"},
+      {text:"It was ___ historic moment for the team.", ans:"a"}
+    ],
+    3: [
+      {text:"___ honesty is the best policy.", ans:"none"},
+      {text:"I don't like ___ coffee in the morning.", ans:"none"},
+      {text:"___ elephants are the largest land animals.", ans:"none"},
+      {text:"She studies ___ mathematics at university.", ans:"none"},
+      {text:"___ love conquers all.", ans:"none"},
+      {text:"He plays ___ football on weekends.", ans:"none"},
+      {text:"We need ___ information about the flight.", ans:"none"},
+      {text:"___ water is essential for life.", ans:"none"},
+      {text:"They collect ___ stamps as a hobby.", ans:"none"},
+      {text:"___ happiness cannot be bought.", ans:"none"},
+      {text:"I bought ___ new laptop yesterday.", ans:"a"},
+      {text:"She is ___ only doctor in the village.", ans:"the"}
+    ]
+  };
+
+  var NONE_SYNONYMS = ["no article","none","zero article","na","n a","no","blank"];
+
+  var LEVEL_CONFIG = {
+    1: {timer:45, zombies:5},
+    2: {timer:30, zombies:7},
+    3: {timer:20, zombies:10}
+  };
+  var MIN_TIMER = 20;
+
+  function getLevelTimer(level){
+    var t = (LEVEL_CONFIG[level] && LEVEL_CONFIG[level].timer) || MIN_TIMER;
+    return Math.max(t, MIN_TIMER);
+  }
+
+  var WEAPONS = [
+    {id:"pea", name:"Pea Shooter", cost:0, emoji:"🟢", desc:"The classic starter shot."},
+    {id:"fire", name:"Firebomb", cost:40, emoji:"🔥", desc:"A blazing projectile."},
+    {id:"ice", name:"Ice Shard", cost:90, emoji:"❄️", desc:"A frosty, sharp shot."}
+  ];
+
+  /* =========================================================
+     GAME STATE
+  ========================================================= */
+  var state = {
+    level: 1,
+    lives: 3,
+    coins: 0,
+    zombiesRemainingInLevel: 0,
+    zombiesToSpawnQueue: [],
+    currentQuestion: null,
+    questionPool: [],
+    ownedWeapons: ["pea"],
+    equippedWeapon: "pea",
+    muted: false,
+    volume: 0.7,
+    paused: false,
+    zombies: [],       // array of {el, spawnElapsed} — supports multiple zombies per wave
+    spawnTriggered: [],// booleans, one per EXTRA_SPAWN_THRESHOLDS entry, reset each question
+    lastTickElapsed: -999,
+    laneLeftPct: 14,   // where zombie is considered "at the plant"
+    laneRightPct: 90,  // zombie spawn position
+    plantXPct: 9
+  };
+
+  // If a question goes unanswered past these fractions of its total time,
+  // an extra zombie joins the attack — the longer the student thinks, the bigger the swarm.
+  var EXTRA_SPAWN_THRESHOLDS = [0.5, 0.78];
+
+  // Zombies accelerate the longer the question goes unanswered (ease-in curve).
+  // Higher levels ramp up a little faster for extra pressure.
+  function easeK(level){
+    return 1.4 + (level - 1) * 0.3;
+  }
+
+  // Single source of truth animation-frame id. Never more than one active.
+  var rafId = null;
+  var timerTotal = 0;       // total duration for current question countdown (seconds)
+  var timerElapsed = 0;     // elapsed seconds accumulated (survives pause)
+  var timerStart = null;    // performance.now() timestamp of current run segment
+  var timerActive = false;
+
+  /* =========================================================
+     DOM REFS
+  ========================================================= */
+  var $ = function(id){ return document.getElementById(id); };
+  var stage = $("stage");
+  var plantEl = $("plant");
+  var hudLevel = $("hudLevel");
+  var hudLives = $("hudLives");
+  var hudCoins = $("hudCoins");
+  var hudTimer = $("hudTimer");
+  var timerPill = $("timerPill");
+  var sentenceText = $("sentenceText");
+  var answerButtons = $("answerButtons");
+  var freeAnswerRow = $("freeAnswerRow");
+  var freeAnswerInput = $("freeAnswerInput");
+  var freeAnswerSubmit = $("freeAnswerSubmit");
+  var freeHint = $("freeHint");
+  var startOverlay = $("startOverlay");
+  var levelCompleteOverlay = $("levelCompleteOverlay");
+  var gameOverOverlay = $("gameOverOverlay");
+  var shopOverlay = $("shopOverlay");
+  var shopList = $("shopList");
+  var volumeSlider = $("volumeSlider");
+  var muteBtn = $("muteBtn");
+
+  /* =========================================================
+     SOUND (Web Audio API — no external files needed)
+  ========================================================= */
+  var audioCtx = null;
+  function ensureAudio(){
+    if(!audioCtx){
+      try{
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }catch(e){ audioCtx = null; }
+    }
+  }
+  function beep(freq, duration, type){
+    if(state.muted || !audioCtx) return;
+    try{
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.value = freq;
+      gain.gain.value = state.volume * 0.3;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.stop(audioCtx.currentTime + duration);
+    }catch(e){ /* ignore audio errors, never break gameplay */ }
+  }
+  function sfxCorrect(){ beep(880, 0.18, "triangle"); setTimeout(function(){beep(1200,0.15,"triangle");}, 90); }
+  function sfxWrong(){ beep(160, 0.3, "sawtooth"); }
+  function sfxShoot(){ beep(520, 0.08, "square"); }
+  function sfxHit(){ beep(220, 0.2, "square"); }
+  function sfxCoin(){ beep(1400, 0.12, "sine"); }
+  function sfxLifeLost(){ beep(120, 0.4, "sawtooth"); }
+  function sfxLevelUp(){ beep(660,0.15,"triangle"); setTimeout(function(){beep(990,0.2,"triangle");},150); }
+  function sfxTick(freq){ beep(freq, 0.07, "square"); }
+  function sfxZombieIncoming(){ beep(200, 0.16, "sawtooth"); setTimeout(function(){ beep(150, 0.18, "sawtooth"); }, 90); }
+
+  /* =========================================================
+     UTIL
+  ========================================================= */
+  function shuffle(arr){
+    var a = arr.slice();
+    for(var i=a.length-1;i>0;i--){
+      var j = Math.floor(Math.random()*(i+1));
+      var tmp=a[i]; a[i]=a[j]; a[j]=tmp;
+    }
+    return a;
+  }
+
+  function normalizeFreeText(raw){
+    var s = (raw || "").toString().trim().toLowerCase();
+    // strip dash-like characters and punctuation entirely
+    s = s.replace(/[\-\u2013\u2014.]/g, "");
+    s = s.replace(/\s+/g, " ").trim();
+    return s;
+  }
+
+  function isNoneAnswer(raw){
+    var norm = normalizeFreeText(raw);
+    if(norm === "") return true; // blank counts as "no article"
+    return NONE_SYNONYMS.indexOf(norm) !== -1;
+  }
+
+  /* =========================================================
+     RENDER HELPERS
+  ========================================================= */
+  function updateHud(){
+    hudLevel.textContent = state.level;
+    hudLives.textContent = state.lives;
+    hudCoins.textContent = state.coins;
+  }
+
+  function setTimerDisplay(seconds){
+    var s = Math.max(0, Math.ceil(seconds));
+    hudTimer.textContent = s;
+    if(s <= 10){
+      timerPill.classList.add("low");
+    } else {
+      timerPill.classList.remove("low");
+    }
+  }
+
+  function currentWeapon(){
+    for(var i=0;i<WEAPONS.length;i++){
+      if(WEAPONS[i].id === state.equippedWeapon) return WEAPONS[i];
+    }
+    return WEAPONS[0];
+  }
+
+  /* =========================================================
+     ZOMBIE MOVEMENT + TIMER (single rAF loop; timer & position always in sync)
+  ========================================================= */
+  function stopTimerLoop(){
+    if(rafId !== null){
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    timerActive = false;
+  }
+
+  function startTimerLoop(totalSeconds){
+    // Guarantee only one timer/animation loop ever runs at once.
+    stopTimerLoop();
+    timerTotal = totalSeconds;
+    timerElapsed = 0;
+    timerStart = performance.now();
+    timerActive = true;
+    rafId = requestAnimationFrame(loopTick);
+  }
+
+  function pauseTimerLoop(){
+    if(timerActive && timerStart !== null){
+      timerElapsed += (performance.now() - timerStart) / 1000;
+    }
+    stopTimerLoop();
+  }
+
+  function resumeTimerLoop(){
+    if(state.paused) return;
+    if(timerTotal <= 0) return;
+    stopTimerLoop();
+    timerStart = performance.now();
+    timerActive = true;
+    rafId = requestAnimationFrame(loopTick);
+  }
+
+  function loopTick(now){
+    if(!timerActive) return;
+    var elapsedNow = timerElapsed + (now - timerStart) / 1000;
+    var timeLeft = timerTotal - elapsedNow;
+
+    if(timeLeft <= 0){
+      setTimerDisplay(0);
+      positionZombies(timerTotal); // snap every zombie in the wave to the plant together
+      stopTimerLoop();
+      onZombieReachedPlant();
+      return;
+    }
+
+    setTimerDisplay(timeLeft);
+    positionZombies(elapsedNow);
+    maybeSpawnExtraZombie(elapsedNow);
+    maybeTick(elapsedNow, timeLeft);
+
+    rafId = requestAnimationFrame(loopTick);
+  }
+
+  // Every zombie in the wave shares the same timer, but each accelerates from its own
+  // spawn moment using an ease-in curve — slow at first, then rapidly closing the gap.
+  // This means the longer a question goes unanswered, the faster the zombie(s) appear to move.
+  function positionZombies(elapsedNow){
+    var k = easeK(state.level);
+    var span = state.laneRightPct - state.laneLeftPct;
+    state.zombies.forEach(function(z){
+      var totalForThis = Math.max(0.0001, timerTotal - z.spawnElapsed);
+      var p = (elapsedNow - z.spawnElapsed) / totalForThis;
+      if(p < 0) p = 0;
+      if(p > 1) p = 1;
+      var distFrac = Math.pow(p, k);
+      var xPct = state.laneRightPct - distFrac * span;
+      z.el.style.left = xPct + "%";
+    });
+  }
+
+  // If the question goes unanswered long enough, another zombie joins the attack.
+  function maybeSpawnExtraZombie(elapsedNow){
+    if(timerTotal <= 0) return;
+    var progress = elapsedNow / timerTotal;
+    for(var i=0;i<EXTRA_SPAWN_THRESHOLDS.length;i++){
+      if(!state.spawnTriggered[i] && progress >= EXTRA_SPAWN_THRESHOLDS[i]){
+        state.spawnTriggered[i] = true;
+        spawnZombie(elapsedNow);
+        sfxZombieIncoming();
+      }
+    }
+  }
+
+  // The closer the zombie(s) get, the more urgent the countdown beep: faster and higher-pitched.
+  function maybeTick(elapsedNow, timeLeft){
+    var intervalSec, freq;
+    if(timeLeft <= 5){
+      intervalSec = 0.22; freq = 1000;
+    } else if(timeLeft <= 10){
+      intervalSec = 0.4;  freq = 760;
+    } else if(timeLeft <= 15){
+      intervalSec = 0.65; freq = 600;
+    } else {
+      intervalSec = 1.0;  freq = 440;
+    }
+    if(elapsedNow - state.lastTickElapsed >= intervalSec){
+      state.lastTickElapsed = elapsedNow;
+      sfxTick(freq);
+    }
+  }
+
+  /* =========================================================
+     ZOMBIE SPAWN / DEATH
+  ========================================================= */
+  function spawnZombie(spawnElapsed){
+    var z = document.createElement("div");
+    z.className = "zombie";
+    z.textContent = "🧟";
+    z.style.left = state.laneRightPct + "%";
+    z.style.bottom = (12 + state.zombies.length * 3) + "%"; // stagger the swarm slightly
+    stage.appendChild(z);
+    state.zombies.push({ el: z, spawnElapsed: spawnElapsed || 0 });
+  }
+
+  function killAllZombiesAnimated(callback){
+    var list = state.zombies.slice();
+    state.zombies = [];
+    if(list.length === 0){ if(callback) callback(0); return; }
+    var remaining = list.length;
+    list.forEach(function(z){
+      z.el.classList.add("dying");
+      setTimeout(function(){
+        if(z.el.parentNode) z.el.parentNode.removeChild(z.el);
+        remaining--;
+        if(remaining === 0 && callback) callback(list.length);
+      }, 480);
+    });
+  }
+
+  function removeZombieImmediate(){
+    state.zombies.forEach(function(z){
+      if(z.el.parentNode) z.el.parentNode.removeChild(z.el);
+    });
+    state.zombies = [];
+  }
+
+  /* =========================================================
+     PROJECTILE (fires left -> right, always from plant to zombie)
+  ========================================================= */
+  function fireProjectileTo(endX, onHit){
+    var weapon = currentWeapon();
+    plantEl.classList.remove("shooting");
+    void plantEl.offsetWidth; // restart animation
+    plantEl.classList.add("shooting");
+    sfxShoot();
+
+    var proj = document.createElement("div");
+    proj.className = "projectile";
+    proj.textContent = weapon.emoji;
+    var startX = state.plantXPct;
+    proj.style.left = startX + "%";
+    stage.appendChild(proj);
+
+    var duration = 420; // ms, quick travel across the lane
+    var t0 = performance.now();
+
+    function step(now){
+      var p = Math.min(1, (now - t0) / duration);
+      var x = startX + p * (endX - startX);
+      proj.style.left = x + "%";
+      if(p < 1){
+        requestAnimationFrame(step);
+      } else {
+        if(proj.parentNode) proj.parentNode.removeChild(proj);
+        sfxHit();
+        if(onHit) onHit();
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  // Fires one projectile per zombie currently in the wave (staggered slightly for clarity),
+  // then invokes the callback once every zombie has been hit.
+  function fireProjectilesAtWave(zombieSnapshot, onAllHit){
+    if(zombieSnapshot.length === 0){ if(onAllHit) onAllHit(); return; }
+    var idx = 0;
+    function fireNext(){
+      if(idx >= zombieSnapshot.length){ if(onAllHit) onAllHit(); return; }
+      var z = zombieSnapshot[idx];
+      var endX = parseFloat(z.el.style.left);
+      if(isNaN(endX)) endX = state.laneLeftPct;
+      fireProjectileTo(endX, function(){
+        idx++;
+        setTimeout(fireNext, 90);
+      });
+    }
+    fireNext();
+  }
+
+  /* =========================================================
+     COIN POP FX
+  ========================================================= */
+  function popCoin(xPct, amount){
+    var el = document.createElement("div");
+    el.className = "coin-pop";
+    el.textContent = "+" + (amount || 10) + " 🪙";
+    el.style.left = xPct + "%";
+    el.style.bottom = "35%";
+    stage.appendChild(el);
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 950);
+  }
+
+  function flashLifeLost(){
+    var el = document.createElement("div");
+    el.className = "life-lost-flash";
+    stage.appendChild(el);
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, 420);
+  }
+
+  /* =========================================================
+     QUESTION FLOW
+  ========================================================= */
+  function buildPoolForLevel(level){
+    state.questionPool = shuffle(QUESTION_BANKS[level]);
+  }
+
+  function nextQuestion(){
+    if(state.questionPool.length === 0){
+      buildPoolForLevel(state.level);
+    }
+    state.currentQuestion = state.questionPool.pop();
+    renderQuestion();
+  }
+
+  function renderQuestion(){
+    var q = state.currentQuestion;
+    sentenceText.innerHTML = escapeHtml(q.text).replace("___", '<span class="blank">&nbsp;</span>');
+
+    // reset button visuals
+    var btns = answerButtons.querySelectorAll(".ans-btn");
+    btns.forEach(function(b){
+      b.classList.remove("correct-flash","wrong-flash");
+      b.disabled = false;
+    });
+
+    if(state.level === 3){
+      freeAnswerRow.classList.remove("hidden");
+      freeHint.classList.remove("hidden");
+      freeAnswerInput.value = "";
+    } else {
+      freeAnswerRow.classList.add("hidden");
+      freeHint.classList.add("hidden");
+    }
+
+    removeZombieImmediate();
+    state.spawnTriggered = EXTRA_SPAWN_THRESHOLDS.map(function(){ return false; });
+    state.lastTickElapsed = -999;
+    spawnZombie(0);
+    startTimerLoop(getLevelTimer(state.level));
+  }
+
+  function escapeHtml(str){
+    return str
+      .replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;");
+  }
+
+  function lockAnswerButtons(){
+    var btns = answerButtons.querySelectorAll(".ans-btn");
+    btns.forEach(function(b){ b.disabled = true; });
+  }
+
+  function handleAnswer(selected, sourceBtnEl){
+    if(!state.currentQuestion || state.paused) return;
+    // Prevent double-submits while a result is resolving
+    if(handleAnswer._resolving) return;
+    handleAnswer._resolving = true;
+
+    pauseTimerLoop();
+    lockAnswerButtons();
+
+    var correctAns = state.currentQuestion.ans;
+    var isCorrect;
+    if(selected === "none"){
+      isCorrect = (correctAns === "none");
+    } else {
+      isCorrect = (selected === correctAns);
+    }
+
+    if(sourceBtnEl){
+      sourceBtnEl.classList.add(isCorrect ? "correct-flash" : "wrong-flash");
+    }
+    if(!isCorrect){
+      // reveal the correct button too, for learning purposes
+      var btns = answerButtons.querySelectorAll(".ans-btn");
+      btns.forEach(function(b){
+        if(b.getAttribute("data-ans") === correctAns){
+          b.classList.add("correct-flash");
+        }
+      });
+    }
+
+    if(isCorrect){
+      sfxCorrect();
+      onCorrectAnswer();
+    } else {
+      sfxWrong();
+      onWrongAnswer();
+    }
+  }
+
+  function handleFreeAnswer(){
+    if(!state.currentQuestion || state.paused) return;
+    if(state.level !== 3) return;
+    var raw = freeAnswerInput.value;
+    var selected;
+    if(isNoneAnswer(raw)){
+      selected = "none";
+    } else {
+      var norm = normalizeFreeText(raw);
+      if(norm === "a" || norm === "an" || norm === "the"){
+        selected = norm;
+      } else {
+        selected = "__invalid__"; // guaranteed wrong, still handled safely
+      }
+    }
+    handleAnswer(selected, null);
+  }
+
+  function onCorrectAnswer(){
+    var zombieSnapshot = state.zombies.slice();
+    fireProjectilesAtWave(zombieSnapshot, function(){
+      killAllZombiesAnimated(function(count){
+        var earned = 10 * Math.max(1, count);
+        state.coins += earned;
+        updateHud();
+        sfxCoin();
+        popCoin(state.laneLeftPct + 10, earned);
+        advanceAfterZombieCleared();
+      });
+    });
+  }
+
+  function onWrongAnswer(){
+    // A wrong answer costs a life immediately (matches the rules shown on the start screen).
+    state.lives -= 1;
+    updateHud();
+    sfxLifeLost();
+    flashLifeLost();
+
+    setTimeout(function(){
+      handleAnswer._resolving = false;
+      if(state.paused) return;
+
+      if(state.lives <= 0){
+        stopTimerLoop();
+        removeZombieImmediate();
+        endGame(false);
+        return;
+      }
+
+      // Same zombie keeps advancing on the same question — give the player another try.
+      resumeTimerLoop();
+      var btns = answerButtons.querySelectorAll(".ans-btn");
+      btns.forEach(function(b){ b.disabled = false; b.classList.remove("correct-flash","wrong-flash"); });
+    }, 900);
+  }
+
+  function onZombieReachedPlant(){
+    state.zombies.forEach(function(z){ z.el.classList.add("biting"); });
+    sfxLifeLost();
+    flashLifeLost();
+    state.lives -= 1;
+    updateHud();
+    handleAnswer._resolving = false;
+
+    setTimeout(function(){
+      removeZombieImmediate();
+      if(state.lives <= 0){
+        endGame(false);
+      } else {
+        advanceAfterZombieCleared();
+      }
+    }, 500);
+  }
+
+  function advanceAfterZombieCleared(){
+    handleAnswer._resolving = false;
+    state.zombiesRemainingInLevel -= 1;
+    if(state.lives <= 0){
+      endGame(false);
+      return;
+    }
+    if(state.zombiesRemainingInLevel <= 0){
+      completeLevel();
+    } else {
+      nextQuestion();
+    }
+  }
+
+  /* =========================================================
+     LEVEL / GAME FLOW
+  ========================================================= */
+  function startLevel(level){
+    state.level = level;
+    state.zombiesRemainingInLevel = LEVEL_CONFIG[level].zombies;
+    buildPoolForLevel(level);
+    updateHud();
+    nextQuestion();
+  }
+
+  function completeLevel(){
+    stopTimerLoop();
+    removeZombieImmediate();
+    var coinBonus = 20;
+    state.coins += coinBonus;
+    updateHud();
+    sfxLevelUp();
+
+    if(state.level >= 3){
+      endGame(true);
+      return;
+    }
+
+    $("levelCompleteText").textContent =
+      "Great job! You defended Level " + state.level + " and earned a " + coinBonus + " coin bonus. " +
+      "Level " + (state.level + 1) + " brings faster zombies and trickier questions!";
+    showOverlay(levelCompleteOverlay);
+  }
+
+  function endGame(won){
+    stopTimerLoop();
+    removeZombieImmediate();
+    var titleEl = $("gameOverTitle");
+    var textEl = $("gameOverText");
+    if(won){
+      titleEl.textContent = "🏆 Victory!";
+      textEl.textContent = "You defended the garden through all 3 levels with " + state.coins + " coins earned. Amazing work with articles!";
+    } else {
+      titleEl.textContent = "🧟 The Zombies Got In!";
+      textEl.textContent = "You reached Level " + state.level + " with " + state.coins + " coins. Review your articles and try again!";
+    }
+    showOverlay(gameOverOverlay);
+  }
+
+  function resetGame(){
+    state.level = 1;
+    state.lives = 3;
+    state.coins = 0;
+    state.zombiesRemainingInLevel = 0;
+    state.questionPool = [];
+    state.currentQuestion = null;
+    removeZombieImmediate();
+    updateHud();
+  }
+
+  /* =========================================================
+     OVERLAYS
+  ========================================================= */
+  function showOverlay(el){
+    state.paused = true;
+    pauseTimerLoop();
+    el.classList.remove("hidden");
+  }
+  function hideOverlay(el){
+    el.classList.add("hidden");
+    state.paused = false;
+  }
+
+  /* =========================================================
+     SHOP
+  ========================================================= */
+  function renderShop(){
+    shopList.innerHTML = "";
+    WEAPONS.forEach(function(w){
+      var owned = state.ownedWeapons.indexOf(w.id) !== -1;
+      var equipped = state.equippedWeapon === w.id;
+
+      var row = document.createElement("div");
+      row.className = "shop-item";
+
+      var info = document.createElement("div");
+      info.className = "info";
+      info.innerHTML = "<span class='emoji'>" + w.emoji + "</span><span><strong>" + w.name +
+        "</strong><br><small>" + w.desc + (w.cost > 0 ? (" — " + w.cost + " 🪙") : " — Free") + "</small></span>";
+
+      var btn = document.createElement("button");
+      if(equipped){
+        btn.textContent = "Equipped";
+        btn.className = "equipped";
+        btn.disabled = true;
+      } else if(owned){
+        btn.textContent = "Equip";
+        btn.className = "owned";
+        btn.disabled = false;
+        btn.addEventListener("click", function(){
+          state.equippedWeapon = w.id;
+          renderShop();
+        });
+      } else {
+        btn.textContent = "Buy";
+        btn.disabled = state.coins < w.cost;
+        btn.addEventListener("click", function(){
+          // Guard: only deduct coins once, and only if not already owned.
+          if(state.ownedWeapons.indexOf(w.id) !== -1) return;
+          if(state.coins < w.cost) return;
+          state.coins -= w.cost;
+          state.ownedWeapons.push(w.id);
+          state.equippedWeapon = w.id;
+          updateHud();
+          sfxCoin();
+          renderShop();
+        });
+      }
+
+      row.appendChild(info);
+      row.appendChild(btn);
+      shopList.appendChild(row);
+    });
+  }
+
+  function openShop(){
+    ensureAudio();
+    renderShop();
+    showOverlay(shopOverlay);
+  }
+  function closeShop(){
+    hideOverlay(shopOverlay);
+    resumeTimerLoop();
+  }
+
+  /* =========================================================
+     SOUND CONTROLS
+  ========================================================= */
+  function updateMuteButton(){
+    muteBtn.textContent = state.muted ? "🔇" : "🔊";
+  }
+
+  /* =========================================================
+     EVENT WIRING
+  ========================================================= */
+  answerButtons.querySelectorAll(".ans-btn").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      ensureAudio();
+      handleAnswer(btn.getAttribute("data-ans"), btn);
+    });
+  });
+
+  freeAnswerSubmit.addEventListener("click", function(){
+    ensureAudio();
+    handleFreeAnswer();
+  });
+  freeAnswerInput.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){
+      ensureAudio();
+      handleFreeAnswer();
+    }
+  });
+
+  $("startBtn").addEventListener("click", function(){
+    ensureAudio();
+    hideOverlay(startOverlay);
+    resetGame();
+    startLevel(1);
+  });
+
+  $("nextLevelBtn").addEventListener("click", function(){
+    hideOverlay(levelCompleteOverlay);
+    startLevel(state.level + 1);
+  });
+
+  $("restartBtn").addEventListener("click", function(){
+    hideOverlay(gameOverOverlay);
+    resetGame();
+    startLevel(1);
+  });
+
+  $("shopBtn").addEventListener("click", function(){
+    if(state.paused) return; // avoid opening shop over another overlay
+    pauseTimerLoop();
+    openShop();
+  });
+  $("closeShopBtn").addEventListener("click", closeShop);
+
+  muteBtn.addEventListener("click", function(){
+    state.muted = !state.muted;
+    updateMuteButton();
+  });
+
+  volumeSlider.addEventListener("input", function(){
+    state.volume = Math.max(0, Math.min(100, parseInt(volumeSlider.value, 10))) / 100;
+  });
+
+  // Pause the game loop if the tab/page is hidden, resume on return
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden){
+      pauseTimerLoop();
+    } else if(!state.paused){
+      resumeTimerLoop();
+    }
+  });
+
+  /* =========================================================
+     INIT
+  ========================================================= */
+  updateHud();
+  setTimerDisplay(getLevelTimer(1));
+  updateMuteButton();
+})();
+</script>
+</body>
+</html>
